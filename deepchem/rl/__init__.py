@@ -2,8 +2,9 @@
 try:
     from deepchem.rl.a2c import A2C  # noqa: F401
     from deepchem.rl.ppo import PPO  # noqa: F401
-except ModuleNotFoundError:
-    pass
+except ModuleNotFoundError as exc:
+    if exc.name != "tensorflow":
+        raise
 
 
 class Environment(object):
