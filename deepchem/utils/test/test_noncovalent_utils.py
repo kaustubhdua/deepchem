@@ -145,3 +145,44 @@ class TestPiInteractions(unittest.TestCase):
 
     def test_compute_hydrogen_bonds(self):
         pass
+
+    def test_compute_cation_pi_contact(self):
+        """A real cation-pi contact is reported for both molecules."""
+        from rdkit import Chem
+        from rdkit.Chem import AllChem
+        from rdkit.Geometry import Point3D
+
+        def build(smiles, offset=(0.0, 0.0, 0.0)):
+            mol = Chem.AddHs(Chem.MolFromSmiles(smiles))
+            AllChem.EmbedMolecule(mol, randomSeed=5)
+            AllChem.MMFFOptimizeMolecule(mol)
+            conformer = mol.GetConformer()
+            for idx in range(mol.GetNumAtoms()):
+                position = conformer.GetAtomPosition(idx)
+                conformer.SetAtomPosition(
+                    idx,
+                    Point3D(position.x + offset[0], position.y + offset[1],
+                            position.z + offset[2]))
+            return mol
+
+        # Ammonium sitting above the plane of a benzene ring.
+        benzene = build('c1ccccc1')
+        ammonium = build('[NH4+]', offset=(0.0, 0.0, 3.5))
+
+        ring_counts, cation_counts = compute_cation_pi(benzene, ammonium)
+
+        aromatic_carbons = [
+            atom.GetIdx()
+            for atom in benzene.GetAtoms()
+            if atom.GetIsAromatic()
+        ]
+        assert sorted(ring_counts) == sorted(aromatic_carbons)
+        assert all(count == 1 for count in ring_counts.values())
+
+        nitrogens = [
+            atom.GetIdx()
+            for atom in ammonium.GetAtoms()
+            if atom.GetFormalCharge() > 0
+        ]
+        assert sorted(cation_counts) == sorted(nitrogens)
+        assert all(count == 1 for count in cation_counts.values())
